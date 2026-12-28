@@ -49,7 +49,7 @@ $src = @'
 using System;
 using System.Runtime.InteropServices;
 public class UserLaunch {
-  [StructLayout(LayoutKind.Sequential)]
+  [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
   public struct STARTUPINFO { public int cb; public string lpReserved; public string lpDesktop; public string lpTitle;
     public int dwX, dwY, dwXSize, dwYSize, dwXCountChars, dwYCountChars, dwFillAttribute, dwFlags;
     public short wShowWindow, cbReserved2; public IntPtr lpReserved2; public IntPtr hStdInput, hStdOutput, hStdError; }
@@ -58,7 +58,7 @@ public class UserLaunch {
   [DllImport("kernel32.dll")] public static extern int WTSGetActiveConsoleSessionId();
   [DllImport("wtsapi32.dll", SetLastError=true)] public static extern bool WTSQueryUserToken(uint sessionId, out IntPtr token);
   [DllImport("advapi32.dll", SetLastError=true)] public static extern bool DuplicateTokenEx(IntPtr tok, uint access, IntPtr sa, int type, int impersonation, out IntPtr newTok);
-  [DllImport("advapi32.dll", SetLastError=true)] public static extern bool CreateProcessAsUser(IntPtr tok, string app, string cmd, IntPtr pa, IntPtr ta, bool inh, uint flags, IntPtr env, string dir, ref STARTUPINFO si, out PROCESS_INFORMATION pi);
+  [DllImport("advapi32.dll", SetLastError=true, CharSet=CharSet.Unicode)] public static extern bool CreateProcessAsUser(IntPtr tok, string app, string cmd, IntPtr pa, IntPtr ta, bool inh, uint flags, IntPtr env, string dir, ref STARTUPINFO si, out PROCESS_INFORMATION pi);
 }
 '@
 Add-Type -TypeDefinition $src -ErrorAction SilentlyContinue
@@ -69,7 +69,7 @@ $newTok = [IntPtr]::Zero
 # TOKEN_ASSIGN_PRIMARY(1)|TOKEN_DUPLICATE(2)|TOKEN_IMPERSONATE(4)|TOKEN_QUERY(8)|TOKEN_ADJUST_DEFAULT(0x80)|TOKEN_ADJUST_SESSIONID(0x100)
 [UserLaunch]::DuplicateTokenEx($tok, 0x1F07FF, [IntPtr]::Zero, 2, 1, [ref]$newTok) | Out-Null
 $si = New-Object UserLaunch+STARTUPINFO; $si.cb = [System.Runtime.InteropServices.Marshal]::SizeOf($si)
-$si.lpDesktop = 'C:\Windows\WinSta0\Default'
+$si.lpDesktop = 'WinSta0\Default'
 $pi = New-Object UserLaunch+PROCESS_INFORMATION
 $psx = 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe'
 $cmd = "`"$psx`" -NoProfile -ExecutionPolicy Bypass -Command `"& { . C:\Windows\Temp\SFTA.ps1; Set-FTA SumatraPDF .pdf; `$p=(Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.pdf\UserChoice' -ErrorAction SilentlyContinue).ProgId; Set-Content -Path C:\Users\Public\pdfassoc-user.txt -Value `$p }`""

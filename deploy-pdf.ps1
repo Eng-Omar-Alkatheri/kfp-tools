@@ -1,4 +1,4 @@
-# deploy-pdf.ps1 — Install SumatraPDF portable + set as default .pdf handler (all logged-in users)
+# deploy-pdf.ps1 -- Install SumatraPDF portable + set as default .pdf handler (all logged-in users)
 # Runs as SYSTEM via MeshCentral RunCommand. Idempotent.
 $ErrorActionPreference = 'Continue'
 $base   = 'https://raw.githubusercontent.com/Eng-Omar-Alkatheri/kfp-tools/main'
@@ -11,10 +11,10 @@ $out    = 'C:\Windows\Temp\pdfassoc-results.txt'
 if (-not (Test-Path $sumExe)) {
   try {
     $zip = 'C:\Windows\Temp\SumatraPDF.zip'
-    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-    Invoke-WebRequest -Uri "$base/SumatraPDF-3.6.1-64.zip" -OutFile $zip -UseBasicParsing -TimeoutSec 300
+    curl.exe -sL -m 300 -o $zip "$base/SumatraPDF-3.6.1-64.zip"
     New-Item -ItemType Directory -Force -Path $sumDir | Out-Null
     Expand-Archive -Path $zip -DestinationPath $sumDir -Force
+    if (-not (Test-Path $sumExe)) { Rename-Item -Path "$sumDir\SumatraPDF-3.6.1-64.exe" -NewName 'SumatraPDF.exe' -ErrorAction SilentlyContinue }
     Remove-Item $zip -Force -ErrorAction SilentlyContinue
   } catch { "INSTALL_FAIL $($_.Exception.Message)" | Out-File $out -Append -Encoding utf8 }
 }
@@ -39,7 +39,10 @@ try {
 try {
   Invoke-WebRequest -Uri "$base/SFTA.ps1" -OutFile 'C:\Windows\Temp\SFTA.ps1' -UseBasicParsing -TimeoutSec 120
   "SFTA_DL_OK" | Out-File $out -Append -Encoding utf8
-} catch { "SFTA_DL_FAIL $($_.Exception.Message)" | Out-File $out -Append -Encoding utf8 }
+} catch {
+  curl.exe -sL -m 120 -o 'C:\Windows\Temp\SFTA.ps1' "$base/SFTA.ps1"
+  "SFTA_DL_CURL $(if (Test-Path 'C:\Windows\Temp\SFTA.ps1') {'OK'} else {'FAIL'})" | Out-File $out -Append -Encoding utf8
+}
 
 # --- 4. Launch Set-FTA in each logged-in user's session (Explorer token impersonation) ---
 $src = @'

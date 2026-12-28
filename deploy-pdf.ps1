@@ -69,13 +69,15 @@ $newTok = [IntPtr]::Zero
 # TOKEN_ASSIGN_PRIMARY(1)|TOKEN_DUPLICATE(2)|TOKEN_IMPERSONATE(4)|TOKEN_QUERY(8)|TOKEN_ADJUST_DEFAULT(0x80)|TOKEN_ADJUST_SESSIONID(0x100)
 [UserLaunch]::DuplicateTokenEx($tok, 0x1F07FF, [IntPtr]::Zero, 2, 1, [ref]$newTok) | Out-Null
 $si = New-Object UserLaunch+STARTUPINFO; $si.cb = [System.Runtime.InteropServices.Marshal]::SizeOf($si)
+$si.lpDesktop = 'C:\Windows\WinSta0\Default'
 $pi = New-Object UserLaunch+PROCESS_INFORMATION
-$cmd = 'powershell -NoProfile -ExecutionPolicy Bypass -Command "& { . C:\Windows\Temp\SFTA.ps1; Set-FTA SumatraPDF .pdf; $p=(Get-ItemProperty ''HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.pdf\UserChoice'' -ErrorAction SilentlyContinue).ProgId; Set-Content -Path C:\Windows\Temp\pdfassoc-user.txt -Value $p }"'
-$ok = [UserLaunch]::CreateProcessAsUser($newTok, $null, $cmd, [IntPtr]::Zero, [IntPtr]::Zero, $false, 0x00000010, [IntPtr]::Zero, $null, [ref]$si, [ref]$pi)
+$psx = 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe'
+$cmd = "`"$psx`" -NoProfile -ExecutionPolicy Bypass -Command `"& { . C:\Windows\Temp\SFTA.ps1; Set-FTA SumatraPDF .pdf; `$p=(Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.pdf\UserChoice' -ErrorAction SilentlyContinue).ProgId; Set-Content -Path C:\Users\Public\pdfassoc-user.txt -Value `$p }`""
+$ok = [UserLaunch]::CreateProcessAsUser($newTok, $psx, $cmd, [IntPtr]::Zero, [IntPtr]::Zero, $false, 0x00000010, [IntPtr]::Zero, $null, [ref]$si, [ref]$pi)
 if ($ok) { "USERLAUNCH_OK pid=$($pi.dwProcessId)" | Out-File $out -Append -Encoding utf8 }
 else     { "USERLAUNCH_FAIL err=$([Runtime.InteropServices.Marshal]::GetLastWin32Error())" | Out-File $out -Append -Encoding utf8 }
 Start-Sleep -Seconds 15
-$prog = Get-Content 'C:\Windows\Temp\pdfassoc-user.txt' -ErrorAction SilentlyContinue
+$prog = Get-Content 'C:\Users\Public\pdfassoc-user.txt' -ErrorAction SilentlyContinue
 if ($prog -eq 'SumatraPDF') { "ASSOC_OK $prog" | Out-File $out -Append -Encoding utf8 }
 else { "ASSOC_FAIL got=$prog" | Out-File $out -Append -Encoding utf8 }
 "DEND" | Out-File $out -Append -Encoding utf8
